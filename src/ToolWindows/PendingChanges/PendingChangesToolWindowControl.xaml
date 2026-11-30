@@ -34,19 +34,17 @@
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
-
                             <vs:Image Source="{Binding Moniker}" Grid.Column="0" Margin="0,0,5,0" />
                             <TextBlock x:Name="ChangeLabel" Text="{Binding Path=Label}" Grid.Column="1" />
                             <TextBlock x:Name="ChangeType" Text="{Binding Path=ChangeType}" Grid.Column="2" Margin="15,0,0,0" />
-
                             <Grid.ContextMenu>
                                 <ContextMenu Style="{DynamicResource {x:Static styles:VsResourceKeys.ContextMenuStyleKey}}">
-                                    <MenuItem x:Name="ContextOpen" Header="Open" Command="{Binding OpenCommand}">
+                                    <MenuItem Header="Open" Command="{Binding OpenCommand}" IsEnabled="{Binding CanOpen}">
                                         <MenuItem.Icon>
                                             <vs:Image Source="KnownMonikers.Open" />
                                         </MenuItem.Icon>
                                     </MenuItem>
-                                    <MenuItem Header="Undo Changes..." Command="{Binding UndoCommand}">
+                                    <MenuItem Header="Undo Changes..." Command="{Binding UndoCommand}" IsEnabled="{Binding CanUndo}">
                                         <MenuItem.Icon>
                                             <vs:Image Source="KnownMonikers.Undo" />
                                         </MenuItem.Icon>
@@ -57,12 +55,12 @@
                                             <vs:Image Source="KnownMonikers.History" />
                                         </MenuItem.Icon>
                                     </MenuItem>
-                                    <MenuItem x:Name="ContextDiff" Header="Compare with Unmodified..." Command="{Binding DiffCommand}">
+                                    <MenuItem Header="Compare with Unmodified..." Command="{Binding DiffCommand}" IsEnabled="{Binding CanDiff}">
                                         <MenuItem.Icon>
                                             <vs:Image Source="KnownMonikers.CompareFiles" />
                                         </MenuItem.Icon>
                                     </MenuItem>
-                                    <MenuItem x:Name="ContextBlame" Header="Blame (Annotate)..." Command="{Binding BlameCommand}">
+                                    <MenuItem Header="Blame (Annotate)..." Command="{Binding BlameCommand}" IsEnabled="{Binding CanBlame}">
                                         <MenuItem.Icon>
                                             <vs:Image Source="KnownMonikers.Comment" />
                                         </MenuItem.Icon>
@@ -81,9 +79,6 @@
                             <DataTrigger Binding="{Binding HasChildren}" Value="True">
                                 <Setter TargetName="ChangeLabel" Property="Foreground" Value="{DynamicResource {x:Static colors:EnvironmentColors.CommandBarTextInactiveBrushKey}}" />
                                 <Setter TargetName="ChangeType" Property="Visibility" Value="Collapsed" />
-                                <Setter TargetName="ContextOpen" Property="IsEnabled" Value="False" />
-                                <Setter TargetName="ContextDiff" Property="IsEnabled" Value="False" />
-                                <Setter TargetName="ContextBlame" Property="IsEnabled" Value="False" />
                             </DataTrigger>
                         </HierarchicalDataTemplate.Triggers>
                     </HierarchicalDataTemplate>

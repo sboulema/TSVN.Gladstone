@@ -59,6 +59,7 @@
   "TSVN.UpdateToRevisionToolbarCommand.DisplayName": "Update To Revision...",
   "TSVN.OptionsDialogCommand.DisplayName": "&Options...",
   "TSVN.PendingChangesToolWindowCommand.DisplayName": "&Pending Changes...",
+  "TSVN.PendingChangesToolBar.DisplayName": "TSVN - Pending Changes",
   "TSVN.RefreshToolbarCommand.DisplayName": "Refresh",
-  "TSVN.HideFilesToolbarCommand.DisplayName": "Hide unversioned files and folders"
+  "TSVN.ShowAllFilesToolbarCommand.DisplayName": "Show non versioned files and folders"
 }

@@ -21,12 +21,12 @@ internal class PendingChangesToolWindow(PendingChangesHelper pendingChangesHelpe
     };
 
     [VisualStudioContribution]
-    private static ToolbarConfiguration Toolbar => new("%TSVN.ToolBar.DisplayName%")
+    private static ToolbarConfiguration Toolbar => new("%TSVN.PendingChangesToolBar.DisplayName%")
     {
         Children = [
             ToolbarChild.Command<CommitToolbarCommand>(),
             ToolbarChild.Command<RevertToolbarCommand>(),
-            ToolbarChild.Command<HideFilesToolbarCommand>(),
+            ToolbarChild.Command<ShowAllFilesToolbarCommand>(),
             ToolbarChild.Command<RefreshToolbarCommand>(),
         ],
     };

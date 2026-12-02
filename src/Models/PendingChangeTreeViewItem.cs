@@ -17,6 +17,7 @@ public class PendingChangeTreeViewItem : NotifyPropertyChangedObject
     private ImageMoniker _moniker;
     private char _changeType;
     private bool _isSelected;
+    private bool _isExpanded = true;
 
     private readonly VisualStudioExtensibility _extensibility;
     private readonly CommandHelper _commandHelper;
@@ -37,6 +38,50 @@ public class PendingChangeTreeViewItem : NotifyPropertyChangedObject
         HistoryCommand = new AsyncCommand(History);
         DiffCommand = new AsyncCommand(Diff);
         BlameCommand = new AsyncCommand(Blame);
+
+        ToggleExpandedCommand = new AsyncCommand(ToggleExpanded);
+        DoubleClickCommand = new AsyncCommand(DoubleClick);
+    }
+
+    /// <summary>
+    /// Whether this node is expanded. Bound two-way to the tree view item.
+    /// </summary>
+    [DataMember]
+    public bool IsExpanded
+    {
+        get => _isExpanded;
+        set => SetProperty(ref _isExpanded, value);
+    }
+
+    /// <summary>
+    /// Expands or collapses this node.
+    /// </summary>
+    [DataMember]
+    public IAsyncCommand ToggleExpandedCommand { get; }
+
+    /// <summary>
+    /// Expands or collapses a folder, or opens the diff for a file.
+    /// </summary>
+    [DataMember]
+    public IAsyncCommand DoubleClickCommand { get; }
+
+    private Task ToggleExpanded(object? commandParameter, CancellationToken cancellationToken)
+    {
+        IsExpanded = !IsExpanded;
+
+        return Task.CompletedTask;
+    }
+
+    private async Task DoubleClick(object? commandParameter, CancellationToken cancellationToken)
+    {
+        if (HasChildren)
+        {
+            IsExpanded = !IsExpanded;
+
+            return;
+        }
+
+        await Diff(commandParameter, cancellationToken);
     }
 
     /// <summary>
@@ -115,6 +160,20 @@ public class PendingChangeTreeViewItem : NotifyPropertyChangedObject
         get => _moniker;
         set => SetProperty(ref _moniker, value);
     }
+
+    /// <summary>
+    /// The nesting level of this node in the tree. The root is level 0.
+    /// Set before the item is bound; it does not raise change notifications.
+    /// </summary>
+    internal int Depth { get; set; }
+
+    /// <summary>
+    /// The horizontal space in device-independent pixels that the row content is indented by,
+    /// derived from <see cref="Depth"/>.
+    /// </summary>
+    [DataMember]
+    public double Indent
+        => Depth * 16;
 
     /// <summary>
     /// Whether this node has children, which is the case for the root and for folders.

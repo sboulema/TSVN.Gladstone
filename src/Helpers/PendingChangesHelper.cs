@@ -109,7 +109,7 @@ public class PendingChangesHelper(
 
             startInfo.ArgumentList.Add("status");
 
-            if (options.HideUnversioned)
+            if (!options.ShowAllFiles)
             {
                 startInfo.ArgumentList.Add("-q");
             }
@@ -176,6 +176,7 @@ public class PendingChangesHelper(
             child = new PendingChangeTreeViewItem(extensibility, commandHelper)
             {
                 Label = label,
+                Depth = root.Depth + 1,
                 FilePath = Path.Combine(root.FilePath, label),
                 ChangeType = isLeaf ? change.ChangeType : default,
             };

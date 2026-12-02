@@ -12,5 +12,5 @@ public class Options
 
     public bool CloseOnEnd { get; set; }
 
-    public bool HideUnversioned {  get; set; }
+    public bool ShowAllFiles {  get; set; }
 }

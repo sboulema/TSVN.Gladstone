@@ -14,7 +14,7 @@ internal class CommitToolbarCommand(
     /// <inheritdoc />
     public override CommandConfiguration CommandConfiguration => new("%TSVN.CommitToolbarCommand.DisplayName%")
     {
-        Icon = new(ImageMoniker.KnownValues.Stash, IconSettings.IconOnly)
+        Icon = new(ImageMoniker.KnownValues.Commit, IconSettings.IconOnly)
     };
 
     /// <inheritdoc />

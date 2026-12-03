@@ -1,26 +1,11 @@
 ﻿using Microsoft.VisualStudio.Extensibility;
 using Microsoft.VisualStudio.Extensibility.Shell;
 using Microsoft.VisualStudio.ProjectSystem.Query;
-using Microsoft.Win32;
-using System.Diagnostics;
 
 namespace TSVN.Helpers;
 
 public class FileHelper(VisualStudioExtensibility extensibility)
 {
-    private const string DEFAULT_PROC_PATH = @"C:\Program Files\TortoiseSVN\bin\TortoiseProc.exe";
-
-    public static string GetTortoiseSvnProc()
-    {
-        var path = GetRegKeyValue();
-
-        return !string.IsNullOrEmpty(path)
-            ? path : DEFAULT_PROC_PATH;
-    }
-
-    public static string GetSvnExec()
-        => GetTortoiseSvnProc().Replace("TortoiseProc.exe", "svn.exe");
-
     public async Task<string> GetRepositoryRoot(
         IClientContext? clientContext = null,
         CancellationToken cancellationToken = default)
@@ -163,15 +148,4 @@ public class FileHelper(VisualStudioExtensibility extensibility)
                 Icon = ImageMoniker.KnownValues.FolderError,
             },
             cancellationToken);
-
-    private static string GetRegKeyValue()
-    {
-        var localMachineKey = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine,
-            Environment.Is64BitOperatingSystem ? RegistryView.Registry64 : RegistryView.Registry32);
-
-        return localMachineKey
-            .OpenSubKey(@"SOFTWARE\TortoiseSVN")
-            ?.GetValue("ProcPath", DEFAULT_PROC_PATH)
-            ?.ToString() ?? string.Empty;
-    }
 }

@@ -97,35 +97,21 @@ public class PendingChangesHelper(
         {
             var options = await OptionsHelper.GetOptions(extensibility, cancellationToken);
 
-            var startInfo = new ProcessStartInfo
+            var parameters = new List<string>()
             {
-                FileName = FileHelper.GetSvnExec(),
-                WorkingDirectory = repositoryRoot,
-                UseShellExecute = false,
-                RedirectStandardOutput = true,
-                RedirectStandardError = true,
-                CreateNoWindow = true,
+                "status"
             };
-
-            startInfo.ArgumentList.Add("status");
 
             if (!options.ShowAllFiles)
             {
-                startInfo.ArgumentList.Add("-q");
+                parameters.Add("-q");
             }
 
-            using var proc = Process.Start(startInfo)
-                ?? throw new InvalidOperationException("Unable to start svn.exe");
+            var (exitCode, output, error) = await commandHelper.RunSvn(cancellationToken, [.. parameters]);
 
-            // Read both streams concurrently so neither can fill up and block the process
-            var errorTask = proc.StandardError.ReadToEndAsync(cancellationToken);
-            var output = await proc.StandardOutput.ReadToEndAsync(cancellationToken);
-
-            await proc.WaitForExitAsync(cancellationToken);
-
-            if (proc.ExitCode != 0)
+            if (exitCode != 0)
             {
-                LogHelper.Log("GetPendingChanges", new InvalidOperationException(await errorTask));
+                LogHelper.Log("GetPendingChanges", new InvalidOperationException(error));
 
                 return [];
             }

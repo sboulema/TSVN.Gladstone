@@ -143,10 +143,7 @@ public class TrackerObserver(
             File.Move(currentPath, previousPath);
 
             // So that we can svn rename it properly
-            await commandHelper.StartProcess(
-                FileHelper.GetSvnExec(),
-                $"mv \"{previousPath}\" \"{currentPath}\"",
-                cancellationToken);
+            await commandHelper.RunSvn(cancellationToken, "mv", previousPath, currentPath);
         }
         finally
         {
@@ -168,30 +165,9 @@ public class TrackerObserver(
     /// <returns><see langword="true"/> when <c>svn info</c> knows the path.</returns>
     private async Task<bool> IsVersioned(string path)
     {
-        var startInfo = new ProcessStartInfo
-        {
-            FileName = FileHelper.GetSvnExec(),
-            UseShellExecute = false,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            CreateNoWindow = true,
-        };
+        var (exitCode, _, _) = await commandHelper.RunSvn(cancellationToken, "info", "--show-item", "kind", path);
 
-        startInfo.ArgumentList.Add("info");
-        startInfo.ArgumentList.Add("--show-item");
-        startInfo.ArgumentList.Add("kind");
-        startInfo.ArgumentList.Add(path);
-
-        using var proc = Process.Start(startInfo)
-            ?? throw new InvalidOperationException("Unable to start svn.exe");
-
-        var errorTask = proc.StandardError.ReadToEndAsync(cancellationToken);
-        _ = await proc.StandardOutput.ReadToEndAsync(cancellationToken);
-        _ = await errorTask;
-
-        await proc.WaitForExitAsync(cancellationToken);
-
-        return proc.ExitCode == 0;
+        return exitCode == 0;
     }
 
     /// <summary>

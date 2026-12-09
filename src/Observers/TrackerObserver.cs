@@ -1,7 +1,6 @@
 ﻿using Microsoft.VisualStudio.Extensibility;
 using Microsoft.VisualStudio.ProjectSystem.Query;
 using System.Collections.Concurrent;
-using System.Diagnostics;
 using TSVN.Helpers;
 
 namespace TSVN.Observers;

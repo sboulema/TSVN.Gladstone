@@ -39,20 +39,9 @@ internal class TSVNExtension : Extension
     {
         base.InitializeServices(serviceCollection);
 
-        // You can configure dependency injection here by adding services to the serviceCollection.
         serviceCollection.AddSingleton<CommandHelper>();
         serviceCollection.AddSingleton<FileHelper>();
         serviceCollection.AddSingleton<PendingChangesHelper>();
-
-        // TODO: Pending Changes tool window: TreeViewItem HorizontalAlignment="Stretch"
-
-        // TODO: Pending Changes tool window: toggle button border
-
-        // TODO: Pending Changes tool window: clicking/doubleclicking item
-
-        // TODO: Test automatic file change operations
-
-        // TODO: Test with SVN server
     }
 
 #pragma warning disable VSEXTPREVIEW_PROJECTQUERY_TRACKING

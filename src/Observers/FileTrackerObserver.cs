@@ -46,7 +46,7 @@ public class FileTrackerObserver(
         }
         catch (Exception e)
         {
-            LogHelper.Log(exception: e);
+            await LogHelper.LogException("SafeProcessFileUpdate", e);
         }
     }
 
@@ -152,7 +152,7 @@ public class FileTrackerObserver(
 
             if (exitCode != 0)
             {
-                LogHelper.Log("RenameInSvn", new InvalidOperationException($"svn mv failed with exit code {exitCode}: {error}"));
+                await LogHelper.LogException("RenameInSvn", new InvalidOperationException($"svn mv failed with exit code {exitCode}: {error}"));
             }
         }
         finally

@@ -38,7 +38,7 @@ public class FileHelper(VisualStudioExtensibility extensibility)
         }
         catch (Exception e)
         {
-            LogHelper.Log(exception: e);
+            await LogHelper.LogException(e.Message, e);
         }
 
         await ShowMissingSolutionDirMessage(cancellationToken);

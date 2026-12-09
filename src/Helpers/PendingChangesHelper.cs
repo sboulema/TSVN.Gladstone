@@ -111,7 +111,7 @@ public class PendingChangesHelper(
 
             if (exitCode != 0)
             {
-                LogHelper.Log("GetPendingChanges", new InvalidOperationException(error));
+                await LogHelper.LogException("GetPendingChanges", new InvalidOperationException(error));
 
                 return [];
             }
@@ -120,7 +120,7 @@ public class PendingChangesHelper(
         }
         catch (Exception e)
         {
-            LogHelper.Log("GetPendingChanges", e);
+            await LogHelper.LogException("GetPendingChanges", e);
         }
 
         return [];

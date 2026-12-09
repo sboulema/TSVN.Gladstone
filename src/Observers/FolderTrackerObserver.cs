@@ -59,7 +59,7 @@ public class FolderTrackerObserver(
         }
         catch (Exception e)
         {
-            LogHelper.Log(exception: e);
+            await LogHelper.LogException("SafeProcessFolderUpdate", e);
         }
     }
 
@@ -85,7 +85,7 @@ public class FolderTrackerObserver(
             return;
         }
 
-        var folderPath = GetFolderPath(folderUpdate);
+        var folderPath = await GetFolderPath(folderUpdate);
 
         if (string.IsNullOrEmpty(folderPath) ||
             svnHelper.IsIgnored(folderPath) ||
@@ -110,7 +110,7 @@ public class FolderTrackerObserver(
     /// </remarks>
     /// <param name="folderUpdate">The folder update.</param>
     /// <returns>The full folder path, or an empty string when it cannot be determined.</returns>
-    private string GetFolderPath(ItemUpdate<IFolderSnapshot> folderUpdate)
+    private async Task<string> GetFolderPath(ItemUpdate<IFolderSnapshot> folderUpdate)
     {
         string? Lookup(string key)
             => folderUpdate.PreviousId != null && folderUpdate.PreviousId.TryGetValue(key, out var value)
@@ -131,7 +131,7 @@ public class FolderTrackerObserver(
             var values = string.Join(", ", PreviousIdKeys.Select(key => $"{key}={Lookup(key)}"));
             var idType = folderUpdate.PreviousId?.GetType().FullName;
 
-            LogHelper.Log(exception: new InvalidOperationException(
+            await LogHelper.LogException("GetFolderPath", new InvalidOperationException(
                 $"Unable to determine the path of a removed folder. PreviousId ({idType}): {values}"));
 
             return string.Empty;

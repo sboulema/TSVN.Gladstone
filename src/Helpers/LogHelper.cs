@@ -1,8 +1,7 @@
-﻿using Microsoft.VisualStudio.ApplicationInsights;
+﻿using Microsoft.ApplicationInsights;
+using Microsoft.ApplicationInsights.Extensibility;
 using System.Diagnostics;
 using System.Reflection;
-using System.Security.Cryptography;
-using System.Text;
 using System.Text.Json;
 
 namespace TSVN.Helpers;
@@ -10,60 +9,69 @@ namespace TSVN.Helpers;
 public static class LogHelper
 {
     private static TelemetryClient? _client;
-    private const string InstrumentationKey = "3baac5da-a1cb-461f-a82b-ff3d96ddef68";
+    private const string ConnectionString = "InstrumentationKey=3baac5da-a1cb-461f-a82b-ff3d96ddef68;IngestionEndpoint=https://westeurope-0.in.applicationinsights.azure.com/;LiveEndpoint=https://westeurope.livediagnostics.monitor.azure.com/;ApplicationId=a07354ce-5706-4d24-be64-931abbfcb13d";
 
     public static void GetClient()
     {
-        _client = new TelemetryClient();
-        _client.Context.Session.Id = Guid.NewGuid().ToString();
-        _client.InstrumentationKey = InstrumentationKey;
-        _client.Context.Component.Version = GetExecutingAssemblyVersion().ToString();
-        _client.Context.User.Id = GetUserId();
+        var config = TelemetryConfiguration.CreateDefault();
+        config.ConnectionString = ConnectionString;
+
+        _client = new TelemetryClient(config);
     }
 
-    public static void Log(string? message = null, Exception? exception = null)
+    public static async Task LogException(
+        string message,
+        Exception exception)
     {
-        if (_client == null)
-        {
-            GetClient();
-        }
+        LogToApplicationInsights(message, exception);
+    }
 
-        if (_client == null)
+    private static void LogToApplicationInsights(
+        string message,
+        Exception? exception = null)
+    {
+        try
         {
-            return;
-        }
+            if (_client == null)
+            {
+                GetClient();
+            }
 
-        var properties = new Dictionary<string, string>
-        {
-            { "version", GetExecutingAssemblyVersion().ToString() },
-            { "message", JsonSerializer.Serialize(message) }
-        };
+            if (_client == null)
+            {
+                return;
+            }
 
-        if (exception == null)
-        {
-            _client.TrackEvent(message, properties);
+            var properties = new Dictionary<string, string>
+            {
+                { "version", GetExecutingAssemblyVersion().ToString() },
+                { "message", JsonSerializer.Serialize(message) },
+            };
+
+            if (exception == null)
+            {
+                _client.TrackEvent(message, properties);
+            }
+            else
+            {
+                _client.TrackException(exception, properties);
+            }
+
+            // Flush telemetry and wait briefly to ensure transmission
+            _client.Flush();
+            Thread.Sleep(100);
         }
-        else
+        catch (Exception)
         {
-            _client.TrackException(exception, properties);
+            // Ignore errors while trying to log errors
         }
     }
 
     private static Version GetExecutingAssemblyVersion()
     {
-        var version = FileVersionInfo.GetVersionInfo(Assembly.GetExecutingAssembly().Location);
+        var ver = FileVersionInfo.GetVersionInfo(Assembly.GetExecutingAssembly().Location);
 
-        return new Version(
-            version.ProductMajorPart,
-            version.ProductMinorPart,
-            version.ProductBuildPart,
-            version.ProductPrivatePart);
-    }
-
-    private static string GetUserId()
-    {
-        var enc = Encoding.UTF8.GetBytes(Environment.UserName + Environment.MachineName);
-        var hash = MD5.Create().ComputeHash(enc);
-        return Convert.ToBase64String(hash);
+        // read what's defined in [assembly: AssemblyFileVersion("1.2.3.4")]
+        return new Version(ver.ProductMajorPart, ver.ProductMinorPart, ver.ProductBuildPart, ver.ProductPrivatePart);
     }
 }

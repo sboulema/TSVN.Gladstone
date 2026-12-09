@@ -1,6 +1,5 @@
 ﻿using Microsoft.VisualStudio.Extensibility;
 using Microsoft.VisualStudio.ProjectSystem.Query;
-using System.Collections.Concurrent;
 using TSVN.Helpers;
 
 namespace TSVN.Observers;
@@ -10,22 +9,15 @@ namespace TSVN.Observers;
 /// <summary>
 /// Mirrors file operations done in Visual Studio (add, rename, remove) to Subversion.
 /// </summary>
-/// <param name="commandHelper">Helper used to run TortoiseSVN and svn commands.</param>
+/// <param name="commandHelper">Helper used to run TortoiseSVN commands.</param>
 /// <param name="extensibility">The extensibility object, used to read options.</param>
 /// <param name="cancellationToken">A token to cancel the work started by this observer.</param>
-public class TrackerObserver(
+public class FileTrackerObserver(
     CommandHelper commandHelper,
+    SvnHelper svnHelper,
     VisualStudioExtensibility extensibility,
     CancellationToken cancellationToken) : IObserver<IQueryTrackUpdates<IFileSnapshot>>
 {
-    private static readonly TimeSpan IgnoreWindow = TimeSpan.FromSeconds(3);
-
-    /// <summary>
-    /// Paths that this extension is changing itself, with the time until which events for them are ignored.
-    /// Shared between all observers because there is one observer per project.
-    /// </summary>
-    private static readonly ConcurrentDictionary<string, DateTime> IgnoredPaths = new(StringComparer.OrdinalIgnoreCase);
-
     public void OnCompleted()
     {
     }
@@ -72,7 +64,7 @@ public class TrackerObserver(
         var currentPath = fileUpdate.Current?.Path;
         var previousPath = GetFileUpdatePreviousPath(fileUpdate);
 
-        if (IsIgnored(currentPath, previousPath))
+        if (svnHelper.IsIgnored(currentPath, previousPath))
         {
             return;
         }
@@ -84,7 +76,7 @@ public class TrackerObserver(
             !string.IsNullOrEmpty(currentPath))
         {
             // Already versioned, for example a file that is moved back by a rename
-            if (await IsVersioned(currentPath))
+            if (await svnHelper.IsVersioned(currentPath, cancellationToken))
             {
                 return;
             }
@@ -102,7 +94,7 @@ public class TrackerObserver(
             }
 
             // An unversioned file has nothing to rename in SVN
-            if (!await IsVersioned(previousPath))
+            if (!await svnHelper.IsVersioned(previousPath, cancellationToken))
             {
                 return;
             }
@@ -114,8 +106,22 @@ public class TrackerObserver(
             !string.IsNullOrEmpty(previousPath))
         {
             // Only remove versioned files, TortoiseSVN prompts for a forced removal otherwise
-            if (!await IsVersioned(previousPath))
+            if (!await svnHelper.IsVersioned(previousPath, cancellationToken))
             {
+                return;
+            }
+
+            // When a whole folder was deleted, remove the folder: that also removes the files in it
+            var removedFolder = await svnHelper.FindRemovedFolder(previousPath, cancellationToken);
+
+            if (removedFolder != null)
+            {
+                // Every file in the folder raises its own event, only the first one removes the folder
+                if (svnHelper.TryClaim(removedFolder))
+                {
+                    await commandHelper.RunTortoiseSvnCommand(removedFolder, "remove");
+                }
+
                 return;
             }
 
@@ -128,13 +134,13 @@ public class TrackerObserver(
     /// </summary>
     /// <remarks>
     /// <c>svn mv</c> needs the file at its old location, so the file is moved back temporarily.
-    /// If Subversion does not complete the move, the rename is restored on disk.
+    /// If Subversion does not complete the move, the rename is restored on disk and the svn error is logged.
     /// </remarks>
     /// <param name="previousPath">The old path of the file.</param>
     /// <param name="currentPath">The new path of the file.</param>
     private async Task RenameInSvn(string previousPath, string currentPath)
     {
-        Ignore(previousPath, currentPath);
+        svnHelper.Ignore(previousPath, currentPath);
 
         try
         {
@@ -142,7 +148,12 @@ public class TrackerObserver(
             File.Move(currentPath, previousPath);
 
             // So that we can svn rename it properly
-            await commandHelper.RunSvn(cancellationToken, "mv", previousPath, currentPath);
+            var (exitCode, _, error) = await commandHelper.RunSvn(cancellationToken, "mv", previousPath, currentPath);
+
+            if (exitCode != 0)
+            {
+                LogHelper.Log("RenameInSvn", new InvalidOperationException($"svn mv failed with exit code {exitCode}: {error}"));
+            }
         }
         finally
         {
@@ -153,50 +164,9 @@ public class TrackerObserver(
             }
 
             // Events for the moves above arrive asynchronously, so extend the window from now
-            Ignore(previousPath, currentPath);
+            svnHelper.Ignore(previousPath, currentPath);
         }
     }
-
-    /// <summary>
-    /// Checks whether a path is under version control, also when the file is missing on disk.
-    /// </summary>
-    /// <param name="path">The path to check.</param>
-    /// <returns><see langword="true"/> when <c>svn info</c> knows the path.</returns>
-    private async Task<bool> IsVersioned(string path)
-    {
-        var (exitCode, _, _) = await commandHelper.RunSvn(cancellationToken, "info", "--show-item", "kind", path);
-
-        return exitCode == 0;
-    }
-
-    /// <summary>
-    /// Ignores events for the given paths for a short time.
-    /// </summary>
-    /// <param name="paths">The paths this extension is about to change.</param>
-    private static void Ignore(params string[] paths)
-    {
-        var now = DateTime.UtcNow;
-
-        IgnoredPaths
-            .Where(item => item.Value <= now)
-            .ToList()
-            .ForEach(item => IgnoredPaths.TryRemove(item.Key, out _));
-
-        foreach (var path in paths)
-        {
-            IgnoredPaths[path] = now.Add(IgnoreWindow);
-        }
-    }
-
-    /// <summary>
-    /// Whether an event for any of the given paths should be ignored.
-    /// </summary>
-    /// <param name="paths">The paths of the event. Empty paths are skipped.</param>
-    /// <returns><see langword="true"/> when one of the paths is currently being changed by this extension.</returns>
-    private static bool IsIgnored(params string?[] paths)
-        => paths
-            .Where(path => !string.IsNullOrEmpty(path))
-            .Any(path => IgnoredPaths.TryGetValue(path!, out var until) && until > DateTime.UtcNow);
 
     private static string GetFileUpdatePreviousPath(ItemUpdate<IFileSnapshot> fileUpdate)
     {

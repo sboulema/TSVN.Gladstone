@@ -41,6 +41,7 @@ internal class TSVNExtension : Extension
 
         serviceCollection.AddSingleton<CommandHelper>();
         serviceCollection.AddSingleton<FileHelper>();
+        serviceCollection.AddSingleton<SvnHelper>();
         serviceCollection.AddSingleton<PendingChangesHelper>();
     }
 
@@ -50,12 +51,32 @@ internal class TSVNExtension : Extension
         await base.OnInitializedAsync(extensibility, cancellationToken);
 
         var commandHelper = ServiceProvider.GetRequiredService<CommandHelper>();
+        var svnHelper = ServiceProvider.GetRequiredService<SvnHelper>();
 
         var projects = await extensibility.Workspaces().QueryProjectsAsync(project => project, cancellationToken);
 
-        await Task.WhenAll(projects.Select(project => project.Files
-            .With(f => f.Path)
-            .TrackUpdatesAsync(new TrackerObserver(commandHelper, extensibility, cancellationToken), cancellationToken)));
+        await Task.WhenAll(projects.SelectMany(project => new[]
+        {
+            project.Files
+                .With(f => f.Path)
+                .TrackUpdatesAsync(
+                    new FileTrackerObserver(
+                        commandHelper,
+                        svnHelper,
+                        extensibility,
+                        cancellationToken),
+                    cancellationToken),
+            project.Folders
+                .With(f => f.RelativePath)
+                .TrackUpdatesAsync(
+                    new FolderTrackerObserver(
+                        commandHelper,
+                        svnHelper,
+                        extensibility,
+                        Path.GetDirectoryName(project.Path) ?? string.Empty,
+                        cancellationToken),
+                    cancellationToken),
+        }));
     }
 #pragma warning restore VSEXTPREVIEW_PROJECTQUERY_TRACKING
 }
